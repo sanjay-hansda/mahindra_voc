@@ -30,7 +30,7 @@ Open http://localhost:8000. While sample rows exist, a yellow **Sample data** ba
    | `GEMINI_API_KEY` | aistudio.google.com/apikey (use the same Google Cloud project) | Free tier, or pay per use with billing on |
    | `ANTHROPIC_API_KEY` (optional alternative) | platform.claude.com → API keys | Pay per use |
    News (publisher RSS feeds + Google News) needs no key. Team-BHP is loaded
-   from files Team-BHP provides (see *Team-BHP* below).
+   from files Team-BHP provides: put them in `data\teambhp\` (see *Team-BHP* below).
 
    **Or keep all secrets in `secrets\`** (git-ignored): put the keys in
    `secrets\keys.json` as `{"YOUTUBE_API_KEY": "…", "REDDIT_CLIENT_ID": "…", …}`
@@ -48,7 +48,8 @@ Open http://localhost:8000. While sample rows exist, a yellow **Sample data** ba
 3. To keep it fresh, click **↻ Refresh data** in the dashboard header, or run
    `python -m voc run` (for example daily from Windows Task Scheduler, NFR-05).
    Both collect every channel that has keys, from the last successful run up to
-   now, then score the new mentions. A lock (`data/ingest.lock`) allows only one
+   now, read the Team-BHP folders if a file in them was added or changed, then
+   score the new mentions. A lock (`data/ingest.lock`) allows only one
    ingestion at a time. The button's log is `data/ingest-ui.log`.
 
 Without a Gemini (or Claude) key, `score` uses an offline keyword scorer. It's fine for wiring things up but too crude for leadership numbers.
@@ -92,7 +93,7 @@ collectors (youtube / reddit / news)  +  teambhp_import.py (Team-BHP's data, fro
 | YouTube | ✅ videos and top-level comments (official API) |
 | Reddit | ✅ posts and top-level comments in the configured subreddits (official API) |
 | News | ✅ publisher RSS feeds (full article text) + Google News search (headline and snippet only), English and Hindi |
-| Team-BHP | ✅ team-bhp.com forum posts about Mahindra (opening posts and replies), loaded from files with Team-BHP's permission (`python -m voc import-teambhp`, see below). No live collector |
+| Team-BHP | ✅ team-bhp.com forum posts about Mahindra (opening posts and replies), loaded from files with Team-BHP's permission (put them in `data\teambhp\`, then Refresh; see below). No live collector |
 | X | ❌ needs a paid X API tier |
 | Instagram / Facebook | ❌ needs Meta Graph API app review; only hashtag search and owned pages are available |
 | Other owner forums | ❌ not built (Should Have) |
@@ -123,19 +124,28 @@ posts about Mahindra. Team-BHP content found through other channels (for
 example Google News headlines of Team-BHP threads) stays in those channels.
 
 * **Source.** The website is behind a Cloudflare bot check, so this project
-  makes no requests to it; Team-BHP provides the data. Thread pages saved
-  before their written permission of 2026-12-11 are loaded with
-  `python -m voc import-teambhp` (folder `data_mahindra` by default; add
-  `--dry-run` to count first, `--since YYYY-MM-DD` to limit by date,
-  `--no-score` to score later). Team-BHP has agreed to send exports from here
-  on; a reader for their format is added when the first sample arrives.
+  makes no requests to it; Team-BHP provides the data: thread pages saved
+  before their written permission of 2026-12-11 (`data_mahindra`,
+  `data_junk`), and from here on their exports, as markdown in the same layout
+  (one file per thread page).
+* **Updating.** Put each delivery in `data\teambhp\` (a subfolder per
+  delivery is fine) and click **↻ Refresh data**. Refresh reads every page in
+  the folders listed under `teambhp.folders` in `config/queries.yaml` when a
+  file there was added or changed (about 30 s for today's 3,541 pages) and
+  skips them otherwise; older pages stay so replies can be matched to the posts
+  they quote. If most pages in a folder have no posts the importer can read,
+  the refresh reports it: their layout differs and the parser needs adjusting.
+  By hand: `python -m voc import-teambhp [folders]` (the configured folders by
+  default; `--dry-run` to count first, `--since YYYY-MM-DD` to limit by date,
+  `--no-score` to score later).
 * **Conditions.** Credit Team-BHP (team-bhp.com) as the source: the dashboard
   footer and every post's link do. No commercial redistribution, so the pages,
   exports and database stay out of this repository. Raw files are deleted
   when the project concludes.
 * Each post becomes one mention: thread = first post, reply = every other
   post, linked to `#post<id>`. Importing the same post again never counts it
-  twice.
+  twice, and a post already stored is not updated (its Thanks count stays as
+  first read). A page delivered twice is read from the copy with more posts.
 * Quoted text, moderators' notes and profile lines are removed so each post is
   scored on its own words. Quotes are matched against the quoted post when it
   is on disk; otherwise only the first quoted paragraph is dropped.

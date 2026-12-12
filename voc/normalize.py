@@ -54,11 +54,18 @@ def content_hash(text: str) -> str:
 
 # ---------------------------------------------------------------- tagging --
 
+_WORD = re.compile(r"\w+")
+
+
 def _alias_patterns():
+    """(pattern, product id, words) per alias. A match is never preceded or followed by
+    a word character, so each word of the alias stands whole in the text: the pattern
+    only needs running on texts holding all of its words (most texts hold none)."""
     cat = catalog()
     pairs = [(a, pid) for pid, p in cat.products.items() for a in p.aliases]
     pairs.sort(key=lambda x: -len(x[0]))  # longest first: "thar roxx" before "thar"
-    return [(re.compile(r"(?<![\w])" + re.escape(a) + r"(?![\w])"), pid) for a, pid in pairs]
+    return [(re.compile(r"(?<![\w])" + re.escape(a) + r"(?![\w])"), pid, frozenset(_WORD.findall(a)))
+            for a, pid in pairs]
 
 
 _PATTERNS = None
@@ -80,10 +87,15 @@ def tag_products(*texts: str) -> tuple[set[str], bool]:
         if not t:
             continue
         low = t.lower()
-        taken = [False] * len(low)
+        words = set(_WORD.findall(low))
+        taken: list[bool] | None = None
         found: set[str] = set()
-        for rx, pid in _PATTERNS:
+        for rx, pid, need in _PATTERNS:
+            if not need <= words:
+                continue
             for m in rx.finditer(low):
+                if taken is None:
+                    taken = [False] * len(low)
                 if any(taken[m.start():m.end()]):
                     continue
                 for i in range(m.start(), m.end()):

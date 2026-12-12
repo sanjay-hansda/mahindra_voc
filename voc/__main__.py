@@ -1,13 +1,15 @@
 """Command line:
 
-    python -m voc collect [--channels youtube,reddit,news] [--days 7]
+    python -m voc collect [--channels youtube,reddit,news,teambhp] [--days 7]
     python -m voc score [--limit N] [--offline]
     python -m voc run [--days N]            # collect + score (daily job / UI button)
-                                            # defaults: channels with keys, days since last run
+                                            # defaults: channels with keys, days since last run;
+                                            # Team-BHP: its folders, when a file was added or changed
     python -m voc stats
     python -m voc retag                     # re-apply catalog.yaml to stored mentions
     python -m voc import-teambhp [folders] [--since YYYY-MM-DD] [--dry-run] [--no-score]
-                                            # saved Team-BHP pages -> Team-BHP channel (no web requests)
+                                            # Team-BHP pages -> Team-BHP channel (no web requests);
+                                            # default: the folders in config/queries.yaml
     python -m voc seed-sample               # synthetic demo data (flagged)
     python -m voc purge-sample
 """
@@ -27,8 +29,8 @@ log = logging.getLogger("voc")
 def collect(channels: list[str], days: int) -> None:
     import inspect
 
-    from .collectors import news, reddit, youtube
-    mods = {"youtube": youtube, "reddit": reddit, "news": news}
+    from .collectors import news, reddit, teambhp_import, youtube
+    mods = {"youtube": youtube, "reddit": reddit, "news": news, "teambhp": teambhp_import}
     with db.session() as conn:
         for ch in channels:
             if ch not in mods:
@@ -74,7 +76,7 @@ def stats() -> None:
 def import_teambhp(a) -> None:
     from pathlib import Path
     from .collectors import teambhp_import
-    folders = [Path(f) for f in a.folders]
+    folders = [Path(f) for f in a.folders] or [d for d in teambhp_import.folders() if d.is_dir()]
     missing = [str(f) for f in folders if not f.is_dir()]
     if missing:
         raise SystemExit(f"not a folder: {', '.join(missing)}")
@@ -93,7 +95,7 @@ def main(argv=None) -> int:
     ap.add_argument("-v", "--verbose", action="store_true")
     sub = ap.add_subparsers(dest="cmd", required=True)
     c = sub.add_parser("collect")
-    c.add_argument("--channels", default="youtube,reddit,news")
+    c.add_argument("--channels", default="youtube,reddit,news,teambhp")
     c.add_argument("--days", type=int, default=7)
     s = sub.add_parser("score")
     s.add_argument("--limit", type=int)
@@ -105,8 +107,8 @@ def main(argv=None) -> int:
     r.add_argument("--source", default="cli", help=argparse.SUPPRESS)
     sub.add_parser("stats")
     sub.add_parser("retag")
-    ti = sub.add_parser("import-teambhp", help="load saved Team-BHP thread pages (markdown) into the channel")
-    ti.add_argument("folders", nargs="*", default=["data_mahindra"], help="folders of saved *.md pages")
+    ti = sub.add_parser("import-teambhp", help="load Team-BHP thread pages (markdown) into the channel")
+    ti.add_argument("folders", nargs="*", help="folders of *.md pages (default: config/queries.yaml)")
     ti.add_argument("--since", help="only posts on or after this date (YYYY-MM-DD)")
     ti.add_argument("--dry-run", action="store_true", help="parse and count, write nothing")
     ti.add_argument("--no-score", action="store_true", help="store only; score later with `python -m voc score`")

@@ -1,10 +1,15 @@
 """Team-BHP channel: posts from the team-bhp.com forum, about Mahindra only.
 
-Nothing here makes web requests; the channel is filled from files on disk with
-`python -m voc import-teambhp`. Today those are thread pages saved before
-Team-BHP's written permission of 2026-12-11 (Firecrawl markdown), which covers
-using that data for this project's analysis: credit Team-BHP as the source, no
-redistribution. Team-BHP has agreed to send exports from now on.
+Nothing here makes web requests; the channel is filled from files on disk: thread
+pages saved before Team-BHP's written permission of 2026-12-11 (Firecrawl
+markdown), which covers using that data for this project's analysis (credit
+Team-BHP as the source, no redistribution), and the exports Team-BHP sends from
+now on in the same layout.
+
+The dashboard's Refresh button (`python -m voc run`) reads every *.md file in the
+Team-BHP folders (config/queries.yaml, teambhp.folders; subfolders included)
+when a file there was added or changed since the last read, and skips them
+otherwise. `python -m voc import-teambhp <folders>` loads any folder by hand.
 
 Each post becomes one mention: the first post of a thread is a "thread" mention
 (native id = thread id), every other post a "reply" (native id =
@@ -28,17 +33,21 @@ imported page); when that post isn't on disk, only the first paragraph after
 """
 from __future__ import annotations
 
+import hashlib
 import logging
 import re
 from collections import Counter, defaultdict
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from ..articles import MAX_BODY
-from ..normalize import store, tag_products
+from ..config import ROOT, queries
+from ..normalize import now_iso, store, tag_products
 
 log = logging.getLogger(__name__)
 CHANNEL = "teambhp"
+FILES_KEY = "file://teambhp"  # http_cache row: fingerprint of the files the last read saw
 BASE = "https://www.team-bhp.com"
 IST = timezone(timedelta(hours=5, minutes=30))  # Team-BHP shows Indian time
 EXCERPT = 600
@@ -292,22 +301,42 @@ def _raw_text(lines: list[str]) -> str:
     return " ".join(_clean(x) for x in lines if _clean(x))
 
 
-def load(folders: list[Path]) -> tuple[list[dict], dict]:
-    """Parse every *.md file under the folders; one entry per unique post."""
-    pages, stats = [], {"files": 0, "unparsed": 0}
-    seen_files: set[str] = set()
+def page_files(folders: list[Path]) -> list[Path]:
+    """Every *.md file in the folders and their subfolders, each once."""
+    out, seen = [], set()
     for folder in folders:
-        for f in sorted(Path(folder).glob("*.md")):
-            if f.name in seen_files:
-                continue
-            seen_files.add(f.name)
+        for f in sorted(Path(folder).rglob("*.md")):
+            if f.resolve() not in seen:
+                seen.add(f.resolve())
+                out.append(f)
+    return out
+
+
+def load(folders: list[Path]) -> tuple[list[dict], dict]:
+    """Parse every page in the folders; one entry per unique post. A page saved more
+    than once (in two deliveries, say) is read from the copy with the most posts."""
+    best: dict[tuple[str, int], dict] = {}
+    stats = {"files": 0, "unparsed": 0}
+    per_dir, unread = Counter(), Counter()
+    files = page_files(folders)
+    with ThreadPoolExecutor(8) as pool:  # reads overlap: cold disks and virus scans are slow per file
+        texts = pool.map(lambda f: f.read_text(encoding="utf-8", errors="replace"), files)
+        for f, text in zip(files, texts):
             stats["files"] += 1
-            fetched = datetime.fromtimestamp(f.stat().st_mtime, tz=timezone.utc)
-            p = parse_page(f.read_text(encoding="utf-8", errors="replace"), fetched)
+            per_dir[f.parent] += 1
+            p = parse_page(text, datetime.fromtimestamp(f.stat().st_mtime, tz=timezone.utc))
             if not p or not p["posts"]:
                 stats["unparsed"] += 1
+                unread[f.parent] += 1
                 continue
-            pages.append(p)
+            key = (p["thread_id"], p["page"])
+            if key not in best or len(p["posts"]) > len(best[key]["posts"]):
+                best[key] = p
+    for d, n in unread.items():  # a delivery in another layout shows up here, not as silence
+        if n >= 10 and n > per_dir[d] / 2:
+            log.error("%d of %d pages in %s have no posts the importer can read; "
+                      "their layout may differ from the saved pages", n, per_dir[d], d)
+    pages = list(best.values())
     known = {post["post_id"]: _raw_text(post["lines"]) for p in pages for post in p["posts"]}
     posts, seen = [], set()
     titles: dict[str, Counter] = defaultdict(Counter)
@@ -336,12 +365,22 @@ def load(folders: list[Path]) -> tuple[list[dict], dict]:
     return posts, stats
 
 
+_NAMES: dict[str, bool] = {}  # per to_items() run: thread titles and much-quoted posts recur
+
+
+def _names_mahindra(text: str) -> bool:
+    """Does the text name Mahindra or a catalog model?"""
+    if text not in _NAMES:
+        _NAMES[text] = any(tag_products(text))
+    return _NAMES[text]
+
+
 def _quoted_mahindra(post: dict, own: dict[str, str]) -> str | None:
     """Context for a post that doesn't name Mahindra itself: the lines it quotes,
     when they or the quoted post name Mahindra or a model. None otherwise."""
     for sid, passage in post["quoted"]:
         source = own.get(sid, "") if sid else ""
-        if any(tag_products(passage)) or (source and any(tag_products(source))):
+        if _names_mahindra(passage) or (source and _names_mahindra(source)):
             return f"Quoted post: {passage or source}"[:QUOTE_CONTEXT]
     return None
 
@@ -351,6 +390,7 @@ def to_items(posts: list[dict], since: str | None = None) -> tuple[list[dict], d
     optionally only posts since a date."""
     items, skipped = [], {"empty": 0, "undated": 0, "older": 0, "not_mahindra": 0, "via_quote": 0}
     own = {p["post_id"]: p["text"] for p in posts}
+    _NAMES.clear()  # a catalog change between runs must count
     for post in posts:
         t = post["thread"]
         if len(post["text"]) < 2:
@@ -362,16 +402,58 @@ def to_items(posts: list[dict], since: str | None = None) -> tuple[list[dict], d
         if since and post["published_at"] < since:
             skipped["older"] += 1
             continue
-        item = _item(t, post, t["page_url"])
-        if not any(tag_products(post["text"], t["title"])):
+        context = None
+        if not (_names_mahindra(post["text"]) or _names_mahindra(t["title"])):
             context = _quoted_mahindra(post, own)
             if not context:
                 skipped["not_mahindra"] += 1
                 continue
-            item["context"] = context
             skipped["via_quote"] += 1
+        item = _item(t, post, t["page_url"])  # only now: its excerpt is the costly part
+        if context:
+            item["context"] = context
         items.append(item)
+    _NAMES.clear()
     return items, skipped
+
+
+def folders() -> list[Path]:
+    """Where Team-BHP's files are kept (config/queries.yaml, teambhp.folders)."""
+    return [ROOT / f for f in (queries().get("teambhp") or {}).get("folders") or ["data/teambhp"]]
+
+
+def has_files() -> bool:
+    return any(next(d.rglob("*.md"), None) for d in folders() if d.is_dir())
+
+
+def _fingerprint(paths: list[Path]) -> str:
+    """Changes when a file is added, removed or rewritten, or this importer changes."""
+    h = hashlib.sha1(Path(__file__).read_bytes())
+    for f in paths:
+        st = f.stat()
+        h.update(f"{f}|{st.st_size}|{st.st_mtime_ns}\n".encode())
+    return h.hexdigest()
+
+
+def collect(days: int, conn=None) -> list[dict]:
+    """For the Refresh button: Mahindra posts from every file in the Team-BHP folders,
+    or nothing when no file was added or changed since the last read. `days` doesn't
+    apply (the files decide); posts already stored are skipped by store()."""
+    dirs = [d for d in folders() if d.is_dir()]
+    paths = page_files(dirs)
+    fp = _fingerprint(paths)
+    if conn is not None:
+        row = conn.execute("SELECT etag FROM http_cache WHERE url=?", (FILES_KEY,)).fetchone()
+        if row and row[0] == fp:
+            log.info("no new or changed Team-BHP files since the last read")
+            return []
+    log.info("reading %d Team-BHP pages", len(paths))
+    posts, stats = load(dirs)
+    items, skipped = to_items(posts)
+    log.info("teambhp files: %s", {**stats, **skipped, "items": len(items)})
+    if conn is not None:  # written with the posts: a failed store rolls it back
+        conn.execute("INSERT OR REPLACE INTO http_cache VALUES (?,?,?,?)", (FILES_KEY, fp, None, now_iso()))
+    return items
 
 
 def run(conn, folders: list[Path], since: str | None = None, dry_run: bool = False) -> dict:

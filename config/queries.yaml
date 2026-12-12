@@ -50,5 +50,9 @@ news:
   country: IN
 
 # Team-BHP has no collector: the site is behind a Cloudflare check, and Team-BHP
-# provides the data itself (saved pages imported with permission now, their
-# exports from here on). Load it with `python -m voc import-teambhp <folder>`.
+# provides the data itself (saved pages imported with permission, their exports
+# from here on). Put each delivery in data/teambhp (a subfolder per delivery is
+# fine). Refresh data reads these folders whenever a file in them was added or
+# changed. Delete them when the project ends (Team-BHP's condition).
+teambhp:
+  folders: [data/teambhp, data_mahindra, data_junk]

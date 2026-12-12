@@ -162,7 +162,6 @@ function showLastIngest() {
 
 /* ---------------- Refresh data (ingestion) ---------------- */
 const CH_LABEL = { youtube: "YouTube", reddit: "Reddit", news: "News", teambhp: "Team-BHP" };
-let ingestSource = null;
 let ingestTimer = null;
 let ingestSeenRunning = false;
 
@@ -173,8 +172,10 @@ async function startIngest() {
     const r = await fetch("/api/ingest", { method: "POST" });
     const body = await r.json();
     if (!r.ok) { toast(body.detail || `Could not start (${r.status})`, true); btn.disabled = false; pollIngest(true); return; }
-    const chs = body.channels.map((c) => CH_LABEL[c] || c).join(", ");
-    setIngestText(`Starting: ${chs}, last ${body.days} day${body.days === 1 ? "" : "s"}…`, true);
+    const live = body.channels.filter((c) => c !== "teambhp").map((c) => CH_LABEL[c] || c).join(", ");
+    const parts = [live && `${live}, last ${body.days} day${body.days === 1 ? "" : "s"}`,
+      body.channels.includes("teambhp") && "new Team-BHP files"].filter(Boolean);
+    setIngestText(`Starting: ${parts.join(" + ")}…`, true);
     ingestSeenRunning = true;
     pollIngest();
   } catch (e) {
@@ -194,15 +195,14 @@ async function pollIngest(initial = false) {
   try { s = await fetch("/api/ingest").then((r) => r.json()); } catch (_) { ingestTimer = setTimeout(pollIngest, 4000); return; }
   const btn = $("#ingest-btn");
   const skipped = Object.entries(s.readiness).filter(([, r]) => !r.ready).map(([c, r]) => `${CH_LABEL[c] || c} (${r.reason})`);
-  const ready = Object.entries(s.readiness).filter(([, r]) => r.ready).map(([c]) => CH_LABEL[c] || c);
-  btn.title = `Collect ${ready.join(", ")}${s.next_days ? ` for the last ${s.next_days} day(s)` : ""} and score new mentions.` +
-    (skipped.length ? `\nSkipped — ${skipped.join("; ")}` : "");
+  const ready = Object.entries(s.readiness).filter(([c, r]) => r.ready && c !== "teambhp").map(([c]) => CH_LABEL[c] || c);
+  btn.title = `Collect ${ready.join(", ")}${s.next_days ? ` for the last ${s.next_days} day(s)` : ""}` +
+    (s.readiness.teambhp?.ready ? ", read Team-BHP files added or changed since the last refresh," : "") +
+    " and score new mentions." + (skipped.length ? `\nSkipped — ${skipped.join("; ")}` : "");
   if (s.running) {
     ingestSeenRunning = true;
-    ingestSource = s.source;
     btn.disabled = true;
-    setIngestText(s.source === "scheduler" ? "Background Team-BHP check…"
-      : s.external ? "Ingestion running from the command line…" : (s.progress?.detail || "Starting…"), true);
+    setIngestText(s.external ? "Ingestion running from the command line…" : (s.progress?.detail || "Starting…"), true);
     ingestTimer = setTimeout(pollIngest, 2000);
     return;
   }
@@ -219,8 +219,6 @@ async function finishIngest(s) {
   META = await fetch("/api/meta").then((r) => r.json());
   showLastIngest();
   $("#sample-banner").hidden = !META.corpus.sample;
-  if (ingestSource === "scheduler") { ingestSource = null; refresh(); return; } // routine background check: no toast
-  ingestSource = null;
   const p = s.progress;
   if (!p) { toast("Ingestion finished."); refresh(); return; }
   const parts = Object.entries(p.channels).map(([c, r]) =>

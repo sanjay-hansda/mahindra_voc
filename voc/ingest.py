@@ -8,21 +8,25 @@ import os
 import re
 from datetime import datetime, timedelta, timezone
 
-from .config import DATA_DIR, env
+from .config import DATA_DIR, ROOT, env
 
 LOCK = DATA_DIR / "ingest.lock"
 UI_LOG = DATA_DIR / "ingest-ui.log"
 STALE_AFTER = timedelta(hours=3)
-LABELS = {"youtube": "YouTube", "reddit": "Reddit", "news": "News"}
+LABELS = {"youtube": "YouTube", "reddit": "Reddit", "news": "News", "teambhp": "Team-BHP"}
+FILE_CHANNELS = {"teambhp"}  # filled from files on disk: "days" doesn't apply
 
 
 def channel_readiness() -> dict[str, dict]:
     """Per collectable channel: can it run, and if not, why."""
+    from .collectors import teambhp_import
     out = {
         "youtube": (bool(env("YOUTUBE_API_KEY")), "YOUTUBE_API_KEY not set"),
         "reddit": (bool(env("REDDIT_CLIENT_ID") and env("REDDIT_CLIENT_SECRET")),
                    "REDDIT_CLIENT_ID / REDDIT_CLIENT_SECRET not set"),
         "news": (True, ""),
+        "teambhp": (teambhp_import.has_files(), "no Team-BHP files in " + ", ".join(
+            str(d.relative_to(ROOT) if d.is_relative_to(ROOT) else d) for d in teambhp_import.folders())),
     }
     return {ch: {"ready": ok, "reason": "" if ok else why} for ch, (ok, why) in out.items()}
 
@@ -36,6 +40,8 @@ def default_days(conn, channels: list[str]) -> int:
     any of these channels: 7 if a channel never ran, never more than 30."""
     oldest = None
     for ch in channels:
+        if ch in FILE_CHANNELS:
+            continue
         row = conn.execute("SELECT MAX(finished_at) FROM ingest_runs WHERE channel=? AND status='ok' "
                            "AND (message IS NULL OR message != 'sample data')", (ch,)).fetchone()
         if not row or not row[0]:
@@ -87,6 +93,7 @@ def release() -> None:
 
 _COLLECTING = re.compile(r"collectors\.(\w+): \w+ '(.+)' -> (\d+) items so far")
 _READING = re.compile(r"collectors\.(\w+): \w+: reading full text of (\d+) articles")
+_FILES = re.compile(r"reading (\d+) Team-BHP pages")
 _CH_DONE = re.compile(r"voc: (\w+): fetched (\d+), new (\d+)")
 _CH_FAIL = re.compile(r"voc: (\w+) failed: (.+)")
 _SCORING = re.compile(r"scored (\d+) / (\d+) \(([\w-]+)\)")
@@ -107,6 +114,9 @@ def parse_log(text: str) -> dict:
             ch, n = m.groups()
             out["phase"] = "collecting"
             out["detail"] = f"Reading {int(n):,} {LABELS.get(ch, ch)} articles in full"
+        elif m := _FILES.search(line):
+            out["phase"] = "collecting"
+            out["detail"] = f"Reading {int(m.group(1)):,} Team-BHP pages"
         elif m := _CH_DONE.search(line):
             ch, fetched, new = m.groups()
             out["channels"][ch] = {"fetched": int(fetched), "new": int(new)}

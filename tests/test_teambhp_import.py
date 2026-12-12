@@ -183,6 +183,31 @@ def test_moderator_notes_dropped():
     assert ti._drop_mod_notes(["**Moderator Note: never closed", "Own words."]) == ["Own words."]
 
 
+def test_refresh_reads_folders_when_files_change():
+    import sqlite3
+    conn = sqlite3.connect(":memory:")
+    conn.execute("CREATE TABLE http_cache (url TEXT PRIMARY KEY, etag TEXT, last_modified TEXT, checked_at TEXT)")
+    first_post_only = page(1, table_post(1, "7000001", "Owner1", "9th October 2026, 11:32",
+                                         "Took delivery of my XUV 7XO AX7 last week.", f"{THREAD}.html"))
+    configured = ti.folders
+    with tempfile.TemporaryDirectory() as d:
+        ti.folders = lambda: [Path(d), Path(d, "not-there")]
+        try:
+            Path(d, "2026-12").mkdir()
+            Path(d, "2027-01").mkdir()
+            Path(d, "2026-12", "p1.md").write_text(first_post_only, encoding="utf-8")  # same page, saved earlier
+            Path(d, "2027-01", "p1.md").write_text(P1, encoding="utf-8")
+            Path(d, "2027-01", "p2.md").write_text(P2, encoding="utf-8")
+            items = ti.collect(7, conn)
+            posts, _ = ti.load([Path(d, "2027-01")])
+            assert [i["native_id"] for i in items] == [i["native_id"] for i in ti.to_items(posts)[0]]
+            assert ti.collect(7, conn) == []                      # nothing added or changed: not read again
+            Path(d, "2027-01", "p3.md").write_text(P3, encoding="utf-8")
+            assert {i["native_id"] for i in ti.collect(7, conn)} >= {"302000-7100002"}
+        finally:
+            ti.folders = configured
+
+
 def test_title_from_slug():
     assert ti.title_from_slug("mahindra-xuv-7xo-review") == "Mahindra XUV 7XO review"
     assert ti.title_from_slug("amt-long-term-ownership-experiences") == "AMT long term ownership experiences"
