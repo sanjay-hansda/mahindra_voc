@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mahindra · Voice of Customer</title>
+<link rel="stylesheet" href="/static/styles.css?v=5">
+</head>
+<body>
+<header class="shell">
+  <div class="brand">
+    <span class="wordmark">MAHINDRA</span>
+    <span class="product">Voice of Customer</span>
+  </div>
+  <nav class="tabs" role="tablist">
+    <button role="tab" data-view="sentiment" aria-selected="true">Sentiment Analysis</button>
+    <button role="tab" data-view="pulse" aria-selected="false">Social Pulse</button>
+  </nav>
+  <div class="shell-right">
+    <span class="ingest" id="ingest" title="Last successful collection per channel" aria-live="polite"></span>
+    <button class="btn ghost no-print" id="ingest-btn" title="Collect the latest mentions and score them">↻ Refresh data</button>
+    <span class="who" title="Prototype: directory sign-on is a production item">Prototype · no sign-on</span>
+    <button class="icon-btn no-print" id="theme" aria-label="Switch light / dark">◐</button>
+    <button class="btn no-print" id="print">Print briefing</button>
+  </div>
+</header>
+
+<div class="banner" id="sample-banner" hidden>
+  <strong>Sample data.</strong> Numbers below come from synthetic demo mentions, not real public posts.
+  Run the collectors and <code>python -m voc purge-sample</code> to show real data.
+</div>
+
+<section class="filters no-print-controls" aria-label="Filters">
+  <label>Business unit <select id="f-bu"></select></label>
+  <label>Source / channel <select id="f-channel"></select></label>
+  <label title="Public voice: owners, viewers and forum members. Press &amp; creators: publishers' articles and YouTubers' own videos.">Voice <select id="f-voice"></select></label>
+  <label>Date range
+    <select id="f-preset">
+      <option value="30">Last 30 days</option>
+      <option value="90">Last 90 days</option>
+      <option value="182">Last 6 months</option>
+      <option value="365">Last 12 months</option>
+      <option value="ytd">Calendar year to date</option>
+      <option value="all">All time</option>
+      <option value="custom">Custom…</option>
+    </select>
+  </label>
+  <span class="custom-range" id="custom-range" hidden>
+    <input type="date" id="f-from" aria-label="From"> – <input type="date" id="f-to" aria-label="To">
+  </span>
+  <label>Compare with
+    <select id="f-compare">
+      <option value="prev">Previous equal window</option>
+      <option value="month">Last month</option>
+      <option value="quarter">Last quarter</option>
+      <option value="year">Previous year</option>
+      <option value="custom">Custom…</option>
+      <option value="none">No comparison</option>
+    </select>
+  </label>
+  <span class="custom-range" id="cmp-range" hidden>
+    <input type="date" id="f-cfrom" aria-label="Compare from"> – <input type="date" id="f-cto" aria-label="Compare to">
+  </span>
+  <button class="btn ghost" id="clear">Clear all</button>
+</section>
+
+<main>
+  <div class="title-row">
+    <h1 id="view-title">Sentiment Analysis</h1>
+    <p class="range-text" id="range-text"></p>
+  </div>
+  <div class="print-meta" id="print-meta"></div>
+
+  <!-- ===== Sentiment Analysis ===== -->
+  <section id="view-sentiment" class="view">
+    <div class="tree-wrap card-surface">
+      <table class="tree" id="tree">
+        <thead><tr>
+          <th class="c-name">Company / model / variant</th>
+          <th class="num">Mentions</th>
+          <th class="num">Positive</th>
+          <th class="num">Negative</th>
+          <th>Top positive reasons</th>
+          <th>Top negative reasons</th>
+        </tr></thead>
+        <tbody></tbody>
+      </table>
+      <p class="rule-note" id="tree-note"></p>
+    </div>
+    <article class="insight card-surface" id="insight" hidden></article>
+  </section>
+
+  <!-- ===== Social Pulse ===== -->
+  <section id="view-pulse" class="view" hidden>
+    <div class="pulse-product no-print-controls">
+      <label>Product <select id="f-product"></select></label>
+    </div>
+    <div class="kpis" id="kpis"></div>
+    <div class="grid2">
+      <div class="card-surface panel"><h2>Volume over time</h2><div id="ch-volume"></div></div>
+      <div class="card-surface panel"><h2>Sentiment mix</h2><div id="ch-mix"></div><div id="ch-voice"></div></div>
+    </div>
+    <div class="grid3">
+      <div class="card-surface panel"><h2>By channel</h2><div id="ch-channel"></div></div>
+      <div class="card-surface panel"><h2>Sentiment by channel</h2><div id="ch-sbc"></div></div>
+      <div class="card-surface panel"><h2>By product</h2><div id="ch-product"></div></div>
+    </div>
+    <div class="card-surface panel">
+      <h2>Aspects <span class="sub">— aspect mentions; one mention can carry several aspects</span></h2>
+      <table class="aspects" id="aspects"></table>
+    </div>
+    <div class="grid2 quotes" id="quotes"></div>
+    <div class="card-surface panel feed-panel">
+      <div class="feed-head">
+        <h2>Mention feed</h2>
+        <input type="search" id="feed-q" placeholder="Search text, author, title, product" class="no-print" aria-label="Search mentions">
+      </div>
+      <p class="feed-note" id="feed-note"></p>
+      <div id="feed"></div>
+      <div class="pager no-print" id="feed-pager"></div>
+    </div>
+  </section>
+  <p class="credit">Forum posts in the Team-BHP channel: source <a href="https://www.team-bhp.com/" target="_blank" rel="noopener">Team-BHP</a> (team-bhp.com), used with Team-BHP's permission.</p>
+</main>
+
+<aside class="drawer" id="drawer" aria-hidden="true">
+  <div class="drawer-head">
+    <div><h2 id="drawer-title">Evidence</h2><p id="drawer-sub"></p></div>
+    <button class="icon-btn" id="drawer-close" aria-label="Close evidence">✕</button>
+  </div>
+  <div id="drawer-body"></div>
+  <div class="pager" id="drawer-pager"></div>
+</aside>
+<div class="scrim" id="scrim" hidden></div>
+
+<script src="/static/app.js?v=4"></script>
+</body>
+</html>

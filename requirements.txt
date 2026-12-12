@@ -1,0 +1,8 @@
+fastapi
+uvicorn[standard]
+requests
+pyyaml
+anthropic
+python-dotenv
+google-auth
+trafilatura>=2.0

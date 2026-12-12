@@ -1,0 +1,54 @@
+# Query set per channel (BRD §13.1: the Company names the queries).
+# Model names from catalog.yaml are added automatically as
+# "Mahindra <model name>" queries; list extra queries here.
+
+youtube:
+  extra_queries:
+    - Mahindra review
+    - Mahindra service experience
+    - Mahindra ownership review
+  videos_per_query: 5        # videos fetched per query per run
+  comments_per_video: 100    # top-level comment threads per video
+  region_code: IN
+  relevance_language: en
+
+reddit:
+  subreddits: [CarsIndia, IndianCars, mahindra, indiacarsandbikes, IndianEV]
+  extra_queries: [Mahindra]
+  posts_per_query: 25
+  comments_per_post: 50
+
+news:
+  # 1) Publisher RSS feeds: direct article links, so the full text can be read.
+  #    Only items naming Mahindra or a catalog model are kept. Add / remove freely;
+  #    each was checked to be a working feed on 9 Dec 2026.
+  feeds:
+    - {name: ZigWheels, url: "https://www.zigwheels.com/news.rss"}
+    - {name: Cartoq, url: "https://www.cartoq.com/feed/"}
+    - {name: RushLane, url: "https://www.rushlane.com/feed"}
+    - {name: Motoroids, url: "https://www.motoroids.com/feed/"}
+    - {name: MotorOctane, url: "https://motoroctane.com/feed"}
+    - {name: Autopunditz, url: "https://www.autopunditz.com/blog-feed.xml"}
+    - {name: Autocar Professional, url: "https://www.autocarpro.in/rssfeeds/all"}
+    - {name: Amar Ujala, url: "https://www.amarujala.com/rss/automobiles.xml"}
+    - {name: Navbharat Times, url: "https://navbharattimes.indiatimes.com/lifestyle/rssfeed/2354729.xml"}
+    # Not usable: their firewalls (Sucuri, Akamai) refuse a self-identified
+    # research client, and we do not disguise ourselves as a browser.
+    #   Gaadiwaadi  https://gaadiwaadi.com/feed/
+    #   ET Auto     https://auto.economictimes.indiatimes.com/rss/topstories
+    # Both still reach the dashboard as headlines through Google News below.
+  feed_window_days: 30       # how far back to take feed items (dedupe keeps re-runs cheap)
+  fetch_full_text: true      # read the article page when the feed has no full text
+
+  # 2) Google News search: wide discovery (200+ publishers, incl. Autocar India
+  #    which has no feed). Headline + snippet only — its links go through Google.
+  extra_queries:
+    - Mahindra SUV
+    - Mahindra electric
+    - Mahindra recall
+  language: en-IN
+  country: IN
+
+# Team-BHP has no collector: the site is behind a Cloudflare check, and Team-BHP
+# provides the data itself (saved pages imported with permission now, their
+# exports from here on). Load it with `python -m voc import-teambhp <folder>`.

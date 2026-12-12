@@ -1,0 +1,61 @@
+# Product hierarchy (BRD §8.1, §8.2). The Company owns this file (FR-33, FR-39):
+# add / retire models here, run `python -m voc retag` so stored mentions pick
+# up the change, and restart the dashboard — no code change needed.
+#
+# Each model: id, name (official), business_unit, aliases (lower-case match
+# phrases used by the tagger), optional parent (variant -> model).
+# Matching is longest-alias-first, so "thar roxx" tags Thar ROXX, not Thar.
+# A mention matching no model but matching a brand alias stays on the brand row.
+
+company:
+  id: mahindra
+  name: Mahindra & Mahindra
+  aliases: [mahindra, "m&m", "mahindra and mahindra", "mahindra & mahindra", महिंद्रा]
+
+business_units:
+  - {id: automotive, name: Automotive}
+  - {id: born_electric, name: Born Electric}
+  - {id: farm, name: Farm Equipment}
+  - {id: last_mile, name: Last Mile Mobility}
+
+models:
+  # ---- Automotive (ICE) ----
+  - {id: thar, name: Thar, business_unit: automotive,
+     aliases: ["thar", "थार"]}
+  - {id: thar_roxx, name: Thar ROXX, business_unit: automotive,
+     aliases: ["thar roxx", "roxx", "thar 5 door", "5-door thar", "5 door thar"]}
+  - {id: scorpio_n, name: Scorpio-N, business_unit: automotive,
+     aliases: ["scorpio-n", "scorpio n", "scorpion", "scorpio-n z8"]}
+  - {id: scorpio_classic, name: Scorpio Classic, business_unit: automotive,
+     aliases: ["scorpio classic", "scorpio-classic", "स्कॉर्पियो"]}
+  - {id: xuv700, name: XUV700, business_unit: automotive,
+     aliases: ["xuv700", "xuv 700", "xuv7oo", "xuv 7oo", "xuv-700", "xuv7xo", "xuv 7xo"]}
+  - {id: xuv3xo, name: XUV 3XO, business_unit: automotive,
+     aliases: ["xuv 3xo", "xuv3xo", "3xo", "xuv300", "xuv 300"]}
+  - {id: bolero, name: Bolero, business_unit: automotive,
+     aliases: ["bolero", "bolero neo", "बोलेरो"]}
+  # ---- Born Electric ----
+  - {id: xev9e, name: XEV 9e, business_unit: born_electric,
+     aliases: ["xev 9e", "xev9e", "xev 9 e"]}
+  - {id: xev9s, name: XEV 9S, business_unit: born_electric,
+     aliases: ["xev 9s", "xev9s", "xev 9 s", "xev-9s", "एक्सईवी 9एस"]}
+  - {id: be6e, name: BE 6e, business_unit: born_electric,
+     aliases: ["be 6e", "be6e", "be 6", "be6"]}
+  - {id: xuv400, name: XUV400 EV, business_unit: born_electric,
+     aliases: ["xuv400", "xuv 400", "xuv400 ev"]}
+  # ---- Farm Equipment ----
+  - {id: arjun, name: Arjun Tractor, business_unit: farm,
+     aliases: ["mahindra arjun", "arjun novo", "arjun 605"]}
+  - {id: yuvo, name: Yuvo Tractor, business_unit: farm,
+     aliases: ["yuvo tech", "mahindra yuvo"]}
+  # ---- Last Mile Mobility ----
+  - {id: treo, name: Treo, business_unit: last_mile,
+     aliases: ["mahindra treo", "treo zor", "treo auto"]}
+  - {id: zeo, name: Zeo, business_unit: last_mile,
+     aliases: ["mahindra zeo", "zeo ev"]}
+
+# Variants / powertrains: a child of a model (FR-13). Only where the Company
+# defines one. Example: diesel vs petrol XUV700 could be added the same way.
+variants:
+  - {id: scorpio_n_4x4, name: "Scorpio-N 4XPLOR", parent: scorpio_n,
+     aliases: ["4xplor", "scorpio-n 4x4", "scorpio n 4x4"]}

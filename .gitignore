@@ -1,0 +1,20 @@
+# Only the app itself is tracked. Everything else at the top level stays local:
+# .env and secrets/ (keys), data/ (database, logs, backups), Team-BHP's pages
+# and exports (data_mahindra/, data_junk/), permissions/, .venv/, client documents.
+/*
+!/.gitignore
+!/.env.example
+!/README.md
+!/requirements.txt
+!/app/
+!/config/
+!/tests/
+!/voc/
+
+__pycache__/
+*.pyc
+.env
+keys.json
+*.db
+*.db-*
+*.log

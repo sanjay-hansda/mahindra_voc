@@ -1,0 +1,40 @@
+# Aspect catalogue (BRD §8.4). `label` is the business-readable reason shown on
+# screen (FR-33 — the Company owns these words). `hints` are keywords used by
+# the offline lexicon scorer; the Claude scorer uses the label + family.
+
+families:
+  Product:
+    design: {label: Design and styling, hints: [design, look, looks, styling, stylish, beautiful, ugly, macho, road presence]}
+    features: {label: Features, hints: [feature, features, adas, sunroof, infotainment, screen, adrenox, alexa]}
+    cluster_lighting: {label: Instrument cluster and lighting, hints: [cluster, headlamp, headlight, drl, led, lighting]}
+    comfort: {label: Comfort and ergonomics, hints: [comfort, comfortable, seat, seats, legroom, cabin, ergonomic, third row]}
+    ride_quality: {label: Ride quality, hints: [ride, bumpy, suspension, body roll, handling]}
+    performance: {label: Performance, hints: [performance, power, torque, pickup, acceleration, engine, offroad, off-road, 4x4]}
+    braking: {label: Braking, hints: [brake, brakes, braking]}
+    tyres: {label: Tyres, hints: [tyre, tyres, tire, tires, puncture]}
+    sound: {label: Exhaust and sound, hints: [exhaust, sound, noise, nvh, rattle]}
+  Ownership:
+    reliability: {label: Reliability, hints: [reliable, reliability, breakdown, broke down, issue, problem, defect, faulty, recall]}
+    mileage: {label: Mileage and energy use, hints: [mileage, fuel efficiency, kmpl, efficiency, average]}
+    spare_parts: {label: Spare parts, hints: [spare, spares, parts, part not available]}
+    value: {label: Value for money, hints: [value for money, vfm, worth, value]}
+    pricing: {label: Pricing, hints: [price, pricing, expensive, costly, cheap, price hike, lakh]}
+  Journey:
+    road_trip: {label: Road-trip experience, hints: [road trip, roadtrip, trip, highway, ladakh, spiti, drive to]}
+    delivery: {label: Delivery and waiting, hints: [delivery, waiting period, waiting, booking, booked, wait]}
+    availability: {label: Availability, hints: [availability, stock, not available, out of stock]}
+  Network:
+    after_sales: {label: After-sales service, hints: [service, service center, service centre, workshop, servicing, after sales, after-sales]}
+    rsa: {label: Roadside assistance, hints: [roadside, rsa, towing, tow]}
+    dealer: {label: Dealer experience, hints: [dealer, dealership, showroom, salesman, sales person]}
+    unresolved: {label: Problem not resolved at the workshop, hints: [not resolved, unresolved, still not fixed, multiple visits, again and again]}
+  Electric:
+    battery_range: {label: Battery and range, hints: [battery, range, kwh, km range, range anxiety]}
+    charging: {label: Charging, hints: [charging, charger, charge, fast charge, dc charger]}
+    software: {label: Software and connected features, hints: [software, ota, update, app, connected, bug, glitch, lag]}
+    launch: {label: Launch conversation, hints: [launch, launched, unveil, reveal, coming soon]}
+  Brand:
+    brand_perception: {label: Brand perception, hints: [brand, trust, mahindra quality, proud, indian brand]}
+    competitor: {label: Competitor comparison, hints: [tata, hyundai, kia, maruti, toyota, fortuner, creta, harrier, safari, nexon, vs]}
+    advocacy: {label: Amplification (advocacy), hints: [recommend, must buy, go for it, best decision, love my]}
+    other: {label: Other, hints: []}
